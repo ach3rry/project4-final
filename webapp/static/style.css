@@ -6,8 +6,8 @@
   --subtle: #7a7e77;
   --line: #aeb1a9;
   --line-soft: #d7d9d2;
-  --accent: #ff4a00;
-  --accent-deep: #d63a00;
+  --accent: #121315;
+  --accent-deep: #000000;
   --green: #16784a;
   --mono: "Cascadia Mono", "SF Mono", "Consolas", monospace;
   --sans: "Helvetica Neue", Arial, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
@@ -59,7 +59,7 @@ a { color: inherit; }
   text-transform: lowercase;
 }
 .online { display: inline-flex; align-items: center; gap: 7px; }
-.online i { width: 7px; height: 7px; background: var(--accent); }
+.online i { width: 7px; height: 7px; background: #fff; }
 
 .hero {
   position: relative;
@@ -195,9 +195,9 @@ select { border: 1px solid var(--line); padding: 3px 4px; background: #fff; colo
   letter-spacing: .01em;
   transition: background .15s, border-color .15s;
 }
-.search-button:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); }
+.search-button:hover:not(:disabled) { border-color: var(--ink); background: #2b2d2f; }
 .search-button:disabled { opacity: .55; cursor: wait; }
-.search-button .arrow { color: var(--accent); font-size: 21px; font-weight: 400; line-height: 1; }
+.search-button .arrow { color: #fff; font-size: 21px; font-weight: 400; line-height: 1; }
 .search-button:hover:not(:disabled) .arrow { color: #fff; }
 .search-button.loading .arrow { animation: nudge .65s ease-in-out infinite alternate; }
 @keyframes nudge { from { transform: translateX(-3px); } to { transform: translateX(4px); } }
@@ -212,7 +212,7 @@ select { border: 1px solid var(--line); padding: 3px 4px; background: #fff; colo
 .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 38px; padding-top: 11px; color: var(--muted); font-size: 12px; }
 .back-button { border: 0; padding: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 .back-button:hover { color: var(--ink); }
-.notice { margin: 16px 0 0; border-left: 3px solid var(--accent); padding: 10px 13px; background: #fff; color: #2f3db0; font-size: 13px; }
+.notice { margin: 16px 0 0; border-left: 3px solid var(--ink); padding: 10px 13px; background: #fff; color: var(--ink); font-size: 13px; }
 .gallery-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-top: 20px; }
 .gallery-card { overflow: hidden; border: 1px solid var(--line); background: var(--paper); transition: background .2s, border-color .2s; }
 .gallery-card:hover { background: #fff; }
