@@ -67,6 +67,7 @@ class Engine:
 engine = Engine()
 app = FastAPI(title="NumPy CLIP 图文检索", version="1.0")
 app.mount("/demo_data", StaticFiles(directory=str(STUDENT / "demo_data")), name="demo_data")
+app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
 
 @app.get("/", include_in_schema=False)
