@@ -36,3 +36,4 @@ python webapp/app.py
 - `index.html`：页面样式与交互脚本。
 - `requirements.txt`：Web 端额外依赖（FastAPI、Uvicorn、python-multipart）。
 - `screenshots/`：页面预览截图。
+- `demo.mp4`：文字搜图和图片搜文的演示录屏（约 20 秒）。

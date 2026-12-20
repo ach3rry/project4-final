@@ -13,7 +13,7 @@ python -m pip install -r webapp/requirements.txt
 python webapp/app.py
 ```
 
-打开 <http://127.0.0.1:8000>。模型在启动时加载并编码十张演示图，约需几秒。页面预置了 `a panda` 等文字示例和熊猫、老爷车两张示例图片，均为一键检索。截图见 [webapp/screenshots](webapp/screenshots)。
+打开 <http://127.0.0.1:8000>。模型在启动时加载并编码十张演示图，约需几秒。页面预置了 `a panda` 等文字示例和熊猫、老爷车两张示例图片，均为一键检索。截图见 [webapp/screenshots](webapp/screenshots)，20 秒演示录屏见 [webapp/demo.mp4](webapp/demo.mp4)。
 
 ## 运行
 
