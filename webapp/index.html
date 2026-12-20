@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NumPy CLIP · 图文检索</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23221f1a'/%3E%3Cpath d='M18 42V22h8l12 14V22h8v20h-8L26 28v14z' fill='%23f4efe4'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --paper: #f4efe4;
+      --paper-light: #fbf8f1;
+      --paper-deep: #eae2d1;
+      --ink: #221f1a;
+      --muted: #716b5f;
+      --line: #d2c7b3;
+      --accent: #c4492d;
+      --accent-dark: #95301c;
+      --green: #1e615b;
+      --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", serif;
+      --sans: "Microsoft YaHei", "PingFang SC", "Segoe UI", Arial, sans-serif;
+      --mono: "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 88% 0%, rgba(196, 73, 45, .09), transparent 28rem),
+        linear-gradient(transparent 95%, rgba(34, 31, 26, .035) 95%) 0 0 / 100% 38px,
+        var(--paper);
+      font-family: var(--sans);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea, select { font: inherit; }
+    button { color: inherit; }
+    img { max-width: 100%; }
+    a { color: inherit; }
+    [hidden] { display: none !important; }
+
+    .page { width: min(1360px, calc(100% - 56px)); margin: 0 auto; padding: 26px 0 24px; }
+    .eyebrow {
+      margin: 0;
+      color: var(--accent);
+      font: 700 11px/1.2 var(--mono);
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--ink);
+      color: var(--muted);
+      font: 600 11px/1.2 var(--mono);
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .online { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); }
+    .online i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(30, 97, 91, .12); }
+
+    .hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, .65fr); gap: 40px; align-items: end; padding: 44px 0 38px; }
+    .hero h1 {
+      margin: 10px 0 16px;
+      font-family: var(--serif);
+      font-weight: 900;
+      font-size: clamp(56px, 7.4vw, 100px);
+      line-height: .98;
+      letter-spacing: -.06em;
+    }
+    .hero h1 span { color: var(--accent); }
+    .lede { max-width: 610px; margin: 0; color: #544f45; font-size: 17px; }
+    .specs { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+    .spec { min-height: 104px; padding: 13px 12px 12px 0; border-right: 1px solid var(--line); }
+    .spec + .spec { padding-left: 16px; }
+    .spec:last-child { border-right: 0; }
+    .spec span { display: block; color: var(--muted); font: 600 10px/1.2 var(--mono); letter-spacing: .11em; text-transform: uppercase; }
+    .spec strong { display: block; margin-top: 8px; font-family: var(--serif); font-size: 30px; line-height: 1.1; font-weight: 700; }
+    .spec small { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.35; }
+
+    .workspace { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 30px; align-items: start; }
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(251, 248, 241, .92);
+      box-shadow: 0 14px 40px rgba(50, 38, 20, .055);
+    }
+    .query-panel { position: sticky; top: 18px; padding: 24px; }
+    .panel-title { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+    .panel-title h2 { margin: 0; font-family: var(--serif); font-size: 30px; line-height: 1.2; font-weight: 700; }
+    .panel-title small { color: var(--muted); font: 11px/1.3 var(--mono); letter-spacing: .06em; }
+
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: 21px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper-deep); }
+    .tab { border: 0; border-radius: 7px; padding: 10px 8px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer; }
+    .tab[aria-selected="true"] { background: var(--ink); color: var(--paper-light); }
+    .field-label { display: block; margin: 0 0 8px; font-size: 13px; font-weight: 700; }
+    .field-note { margin: 6px 0 0; color: var(--muted); font-size: 11.5px; }
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 116px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fffdf8;
+      padding: 14px 15px;
+      color: var(--ink);
+      font-size: 17px;
+      line-height: 1.5;
+      outline: 0;
+    }
+    textarea:focus { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(34, 31, 26, .07); }
+    .example-row { display: flex; flex-wrap: wrap; gap: 7px; margin: 13px 0 0; }
+    .example-label { align-self: center; color: var(--muted); font-size: 11px; }
+    .chip {
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: transparent;
+      padding: 4px 10px;
+      color: #4e493f;
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color .15s, color .15s, background .15s;
+    }
+    .chip:hover { border-color: var(--ink); background: var(--paper-deep); color: var(--ink); }
+
+    .dropzone {
+      display: flex;
+      min-height: 176px;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      width: 100%;
+      border: 1.5px dashed #b7aa92;
+      border-radius: 12px;
+      background: #fffdf8;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .dropzone:hover, .dropzone.dragging { border-color: var(--accent); background: #fff8f3; }
+    .dropzone .plus { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; border-radius: 50%; background: var(--ink); color: var(--paper); font: 300 27px/1 var(--sans); }
+    .dropzone strong { display: block; font-size: 15px; }
+    .dropzone small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+    .preview-box { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; }
+    .preview-box img { display: block; width: 100%; height: 178px; object-fit: cover; background: var(--paper-deep); }
+    .preview-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; font-size: 12px; }
+    .preview-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+    .text-button { flex: 0 0 auto; border: 0; padding: 0; background: none; color: var(--accent-dark); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .sample-shots { display: flex; gap: 9px; margin-top: 14px; }
+    .sample-shot { position: relative; overflow: hidden; width: 88px; height: 60px; border: 1px solid var(--line); border-radius: 8px; padding: 0; background: var(--paper-deep); cursor: pointer; }
+    .sample-shot:hover { border-color: var(--ink); }
+    .sample-shot img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: .84; transition: transform .3s, opacity .2s; }
+    .sample-shot:hover img { transform: scale(1.06); opacity: 1; }
+    .sample-shot span { position: absolute; left: 5px; bottom: 5px; border-radius: 4px; background: rgba(34, 31, 26, .8); padding: 1px 5px; color: var(--paper-light); font-size: 10px; line-height: 1.45; }
+
+    .query-options { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 19px 0 15px; color: var(--muted); font-size: 12px; }
+    .query-options label { display: inline-flex; align-items: center; gap: 8px; }
+    select { border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; background: #fffdf8; color: var(--ink); font-size: 12px; }
+    .search-button {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      border: 0;
+      border-radius: 10px;
+      padding: 14px 17px;
+      background: var(--accent);
+      color: #fff8ee;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      cursor: pointer;
+      transition: background .15s, transform .15s;
+    }
+    .search-button:hover:not(:disabled) { background: var(--accent-dark); transform: translateY(-1px); }
+    .search-button:disabled { opacity: .64; cursor: wait; }
+    .search-button .arrow { font-size: 22px; line-height: 1; font-weight: 400; }
+    .search-button.loading .arrow { animation: nudge .65s ease-in-out infinite alternate; }
+    @keyframes nudge { from { transform: translateX(-3px); } to { transform: translateX(4px); } }
+    .footnote { margin: 15px 0 0; padding-top: 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.7; }
+    .footnote code { color: #514a3d; font: 11px var(--mono); }
+
+    .results-panel { min-width: 0; }
+    .results-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 8px 2px 14px; border-bottom: 1px solid var(--ink); }
+    .results-head h2 { margin: 7px 0 0; font-family: var(--serif); font-weight: 700; font-size: 33px; line-height: 1.15; }
+    .result-meta { max-width: 58%; margin: 0; color: var(--muted); font-size: 12px; text-align: right; }
+    .result-meta strong { color: var(--ink); font-weight: 600; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 37px; padding-top: 11px; color: var(--muted); font-size: 12px; }
+    .text-button.visible { display: inline; }
+    .back-button { border: 0; padding: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .back-button:hover { color: var(--ink); }
+    .notice { margin: 16px 0 0; border-left: 3px solid var(--accent); background: #fff0e6; padding: 10px 13px; color: #7c2d1c; font-size: 13px; }
+    .gallery-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 11px; margin-top: 18px; }
+    .gallery-card { overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: rgba(251, 248, 241, .7); transition: transform .2s, box-shadow .2s; }
+    .gallery-card:hover { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(50, 38, 20, .12); }
+    .gallery-card img { display: block; width: 100%; aspect-ratio: 1.36; object-fit: cover; background: var(--paper-deep); filter: saturate(.78) contrast(.97); }
+    .gallery-card div { padding: 8px 9px 10px; }
+    .gallery-card span { display: block; color: var(--accent); font: 10px/1.2 var(--mono); }
+    .gallery-card p { display: -webkit-box; overflow: hidden; margin: 5px 0 0; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 11px; line-height: 1.45; }
+    .gallery-hint { margin: 23px 0 0; color: var(--muted); font-size: 13px; }
+
+    .results { display: flex; flex-direction: column; gap: 11px; margin: 17px 0 0; padding: 0; list-style: none; }
+    .result-card {
+      display: grid;
+      grid-template-columns: 45px 160px minmax(0, 1fr);
+      align-items: center;
+      gap: 17px;
+      min-height: 122px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 18px 10px 12px;
+      background: rgba(251, 248, 241, .9);
+      animation: rise .4s both;
+      animation-delay: calc(var(--order) * 55ms);
+    }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .result-card.top { border-color: rgba(196, 73, 45, .7); background: #fffaf2; box-shadow: 0 10px 32px rgba(120, 62, 32, .08); }
+    .rank { color: #a59b88; font: 400 27px/1 var(--serif); text-align: center; }
+    .result-card.top .rank { color: var(--accent); }
+    .thumb { display: block; overflow: hidden; width: 100%; margin: 0; aspect-ratio: 1.6; border-radius: 8px; background: var(--paper-deep); }
+    .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .result-text { min-width: 0; }
+    .score-line { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 11px; }
+    .score { color: var(--ink); font: 700 15px/1 var(--mono); }
+    .bar { display: block; width: 76px; height: 4px; overflow: hidden; border-radius: 10px; background: var(--paper-deep); }
+    .bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+    .result-text h3 { margin: 6px 0 4px; font-family: var(--serif); font-size: 19px; line-height: 1.28; font-weight: 700; }
+    .result-text h3 a { text-decoration: none; }
+    .result-text h3 a:hover { color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
+    .result-text p { display: -webkit-box; overflow: hidden; margin: 0; color: #5e584d; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 12.5px; line-height: 1.55; }
+
+    .site-footer { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 38px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+    .site-footer span + span { margin-left: 17px; }
+
+    @media (max-width: 1050px) {
+      .hero { grid-template-columns: 1fr; gap: 27px; }
+      .specs { max-width: 600px; }
+      .workspace { grid-template-columns: 340px minmax(0, 1fr); gap: 22px; }
+      .result-card { grid-template-columns: 34px 120px minmax(0, 1fr); gap: 12px; padding-right: 13px; }
+      .gallery-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 800px) {
+      .page { width: min(100% - 30px, 640px); padding-top: 17px; }
+      .topline { align-items: flex-start; font-size: 9px; }
+      .hero { padding: 32px 0 29px; }
+      .hero h1 { font-size: clamp(54px, 16vw, 82px); }
+      .workspace { grid-template-columns: 1fr; }
+      .query-panel { position: static; }
+      .results-head { margin-top: 8px; }
+      .gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .result-card { grid-template-columns: 30px 100px minmax(0, 1fr); }
+      .result-text h3 { font-size: 16px; }
+      .site-footer { display: block; line-height: 1.8; }
+      .site-footer span { display: block; }
+      .site-footer span + span { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div class="topline">
+        <span>Project 04 / Multimodal Retrieval</span>
+        <span class="online"><i></i>纯 NumPy · 本地推理</span>
+      </div>
+      <div class="hero">
+        <div>
+          <p class="eyebrow">OpenCLIP ViT-B/32 · 图像塔 + 文本塔</p>
+          <h1>图文<span>检索</span></h1>
+          <p class="lede">输入一句英文描述，找出最相近的图片；也可以上传一张照片，让它从图库里找到对应的配文。</p>
+        </div>
+        <div class="specs" aria-label="模型信息">
+          <div class="spec"><span>Embedding</span><strong>512</strong><small>维单位向量</small></div>
+          <div class="spec"><span>Gallery</span><strong>10</strong><small>张演示图片</small></div>
+          <div class="spec"><span>Encoder</span><strong>NumPy</strong><small>无 GPU 前向</small></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="panel query-panel" aria-label="查询">
+        <div class="panel-title">
+          <h2>试一试</h2>
+          <small>QUERY / 01</small>
+        </div>
+        <div class="tabs" role="tablist" aria-label="检索方式">
+          <button class="tab" id="tab-text" role="tab" type="button" aria-selected="true" aria-controls="panel-text">文字搜图</button>
+          <button class="tab" id="tab-image" role="tab" type="button" aria-selected="false" aria-controls="panel-image">上传图片</button>
+        </div>
+
+        <section id="panel-text" role="tabpanel" aria-labelledby="tab-text">
+          <label class="field-label" for="query">英文描述</label>
+          <textarea id="query" placeholder="例如：a panda">a panda</textarea>
+          <p class="field-note">按 Enter 或 Ctrl + Enter 开始检索。</p>
+          <div class="example-row" aria-label="示例查询">
+            <span class="example-label">试试：</span>
+            <button class="chip" type="button" data-query="a panda">a panda</button>
+            <button class="chip" type="button" data-query="a vintage car">a vintage car</button>
+            <button class="chip" type="button" data-query="people eating ice cream">ice cream</button>
+          </div>
+        </section>
+
+        <section id="panel-image" role="tabpanel" aria-labelledby="tab-image" hidden>
+          <span class="field-label">选择一张图片</span>
+          <input id="file-input" type="file" accept="image/*" hidden>
+          <button class="dropzone" id="dropzone" type="button">
+            <span class="plus">+</span>
+            <span><strong>选择图片</strong><small>点击选择，或把照片拖到这里</small></span>
+          </button>
+          <div class="preview-box" id="preview-box" hidden>
+            <img id="preview-image" alt="待检索图片预览">
+            <div class="preview-foot">
+              <span class="preview-name" id="preview-name"></span>
+              <button class="text-button" id="change-image" type="button">换一张</button>
+            </div>
+          </div>
+          <div class="example-row">
+            <span class="example-label">示例图片：</span>
+            <button class="sample-shot" type="button" data-sample="panda" title="用熊猫照片检索">
+              <img src="/demo_data/images/n24_017ea726-ccc3-5ace-840d-11dac408bbea.jpg" alt="">
+              <span>熊猫</span>
+            </button>
+            <button class="sample-shot" type="button" data-sample="car" title="用汽车照片检索">
+              <img src="/demo_data/images/n24_013f8125-c120-525a-89c1-e12d6ae07bc6.jpg" alt="">
+              <span>老爷车</span>
+            </button>
+          </div>
+          <p class="field-note">支持 JPG、PNG、WebP，单张不超过 15 MB。</p>
+        </section>
+
+        <div class="query-options">
+          <label for="top-k">每类显示 <select id="top-k"><option value="3">3</option><option value="5" selected>5</option><option value="10">10</option></select> 条</label>
+          <span>Top-K</span>
+        </div>
+        <button class="search-button" id="search-button" type="button">
+          <span class="btn-label">开始搜索图片</span><span class="arrow">→</span>
+        </button>
+        <p class="fn-note footnote"><code>cosine = image @ text.T</code><br>图像和文本都被归一化为单位向量，点积即余弦相似度。</p>
+      </aside>
+
+      <section class="results-panel" aria-live="polite" aria-label="检索结果">
+        <div class="results-head">
+          <div>
+            <p class="eyebrow">Results / 02</p>
+            <h2 id="results-title">图库预览</h2>
+          </div>
+          <p class="result-meta" id="result-meta">等待查询</p>
+        </div>
+        <div class="toolbar">
+          <span id="status-text">图库里有 10 张演示图片</span>
+          <button class="back-button" id="show-gallery" type="button" hidden>← 回到图库</button>
+        </div>
+        <p class="notice" id="notice" hidden></p>
+        <div class="gallery-grid" id="gallery-grid" aria-label="图库预览"></div>
+        <ol class="results" id="results"></ol>
+        <p class="gallery-hint" id="gallery-hint">从左侧输入一句话，或切到“上传图片”，开始一次图文检索。</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div><span>模型 · OpenCLIP ViT-B/32（课程微调权重）</span><span>推理 · NumPy / CPU</span></div>
+      <span>10 条精选演示样本，不代表完整数据集准确率。</span>
+    </footer>
+  </div>
+
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+    const state = { mode: "text", file: null, objectUrl: null, busy: false };
+    const query = $("#query");
+    const searchButton = $("#search-button");
+    const buttonLabel = searchButton.querySelector(".btn-label");
+    const notice = $("#notice");
+    const galleryGrid = $("#gallery-grid");
+    const galleryHint = $("#gallery-hint");
+    const results = $("#results");
+    const showGallery = $("#show-gallery");
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+      })[char]);
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      const isText = mode === "text";
+      $("#tab-text").setAttribute("aria-selected", String(isText));
+      $("#tab-image").setAttribute("aria-selected", String(!isText));
+      $("#panel-text").hidden = !isText;
+      $("#panel-image").hidden = isText;
+      buttonLabel.textContent = isText ? "开始搜索图片" : "开始搜索配文";
+      notice.hidden = true;
+    }
+
+    function setBusy(busy) {
+      state.busy = busy;
+      searchButton.disabled = busy;
+      searchButton.classList.toggle("loading", busy);
+      if (busy) {
+        buttonLabel.textContent = "正在检索";
+      } else {
+        buttonLabel.textContent = state.mode === "text" ? "开始搜索图片" : "开始搜索配文";
+      }
+    }
+
+    function showError(message) {
+      notice.textContent = message;
+      notice.hidden = false;
+    }
+
+    function clearError() {
+      notice.hidden = true;
+    }
+
+    function scoreBar(score) {
+      const width = Math.max(8, Math.min(100, score * 100));
+      return `<span class="bar" aria-hidden="true"><i style="width:${width.toFixed(1)}%"></i></span>`;
+    }
+
+    function renderGallery(items) {
+      galleryGrid.innerHTML = items.map((item, index) => `
+        <article class="gallery-card">
+          <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.headline)}" loading="lazy">
+          <div><span>${String(index + 1).padStart(2, "0")}</span><p>${escapeHtml(item.headline)}</p></div>
+        </article>`).join("");
+    }
+
+    async function loadGallery() {
+      try {
+        const response = await fetch("/api/gallery");
+        if (!response.ok) throw new Error("gallery request failed");
+        const data = await response.json();
+        renderGallery(data.items);
+        $("#status-text").textContent = `图库里有 ${data.count} 张演示图片`;
+      } catch (error) {
+        $("#status-text").textContent = "图库预览加载失败，但检索仍然可以使用";
+      }
+    }
+
+    function showGalleryView() {
+      results.innerHTML = "";
+      galleryGrid.hidden = false;
+      galleryHint.hidden = false;
+      showGallery.hidden = true;
+      $("#results-title").textContent = "图库预览";
+      $("#result-meta").textContent = "等待查询";
+      $("#status-text").textContent = "图库里有 10 张演示图片";
+      clearError();
+    }
+
+    function renderResults(data) {
+      const isText = data.mode === "text";
+      const title = isText ? "文字 → 图像" : "图片 → 文字";
+      const label = isText ? `“${data.query}”` : data.query;
+      $("#results-title").textContent = title;
+      $("#result-meta").innerHTML = `<strong>${escapeHtml(label)}</strong><br>${data.results.length} 个结果 · ${data.elapsed_ms} ms`;
+      $("#status-text").textContent = isText ? "按与文字向量的余弦相似度排序" : "按与图片向量的余弦相似度排序";
+      galleryGrid.hidden = true;
+      galleryHint.hidden = true;
+      showGallery.hidden = false;
+
+      results.innerHTML = data.results.map((item, index) => `
+        <li class="result-card${index === 0 ? " top" : ""}" style="--order:${index}">
+          <div class="rank">${String(index + 1).padStart(2, "0")}</div>
+          <figure class="thumb"><img src="${escapeHtml(item.image)}" alt="" loading="lazy"></figure>
+          <div class="result-text">
+            <div class="score-line"><span class="score">${Number(item.score).toFixed(3)}</span><span>余弦相似度</span>${scoreBar(item.score)}</div>
+            <h3><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.headline)}</a></h3>
+            <p>${escapeHtml(item.caption)}</p>
+          </div>
+        </li>`).join("");
+    }
+
+    async function readError(response) {
+      try {
+        const body = await response.json();
+        return body.detail || "检索失败，请稍后再试";
+      } catch (error) {
+        return "检索失败，请稍后再试";
+      }
+    }
+
+    async function runTextSearch() {
+      const text = query.value.trim();
+      if (!text) {
+        showError("请输入一段英文描述，例如 a panda。");
+        query.focus();
+        return;
+      }
+      if (state.busy) return;
+      clearError();
+      setBusy(true);
+      try {
+        const topK = $("#top-k").value;
+        const params = new URLSearchParams({ q: text, top_k: topK });
+        const response = await fetch(`/api/search/text?${params}`);
+        if (!response.ok) throw new Error(await readError(response));
+        renderResults(await response.json());
+      } catch (error) {
+        showError(error.message || "检索失败，请稍后再试");
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function runImageSearch() {
+      if (!state.file) {
+        showError("请先选择一张图片。");
+        return;
+      }
+      if (state.busy) return;
+      clearError();
+      setBusy(true);
+      try {
+        const form = new FormData();
+        form.append("file", state.file);
+        form.append("top_k", $("#top-k").value);
+        const response = await fetch("/api/search/image", { method: "POST", body: form });
+        if (!response.ok) throw new Error(await readError(response));
+        renderResults(await response.json());
+      } catch (error) {
+        showError(error.message || "检索失败，请稍后再试");
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function setFile(file) {
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        showError("请选择图片文件（JPG、PNG 或 WebP）。");
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        showError("图片太大，请选择 15 MB 以内的文件。");
+        return;
+      }
+      if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+      state.file = file;
+      state.objectUrl = URL.createObjectURL(file);
+      $("#preview-image").src = state.objectUrl;
+      $("#preview-name").textContent = file.name;
+      $("#dropzone").hidden = true;
+      $("#preview-box").hidden = false;
+      clearError();
+    }
+
+    $("#tab-text").addEventListener("click", () => setMode("text"));
+    $("#tab-image").addEventListener("click", () => setMode("image"));
+    $("#dropzone").addEventListener("click", () => $("#file-input").click());
+    $("#file-input").addEventListener("change", (event) => setFile(event.target.files[0]));
+    $("#change-image").addEventListener("click", () => $("#file-input").click());
+    $("#dropzone").addEventListener("dragover", (event) => {
+      event.preventDefault();
+      event.currentTarget.classList.add("dragging");
+    });
+    $("#dropzone").addEventListener("dragleave", (event) => event.currentTarget.classList.remove("dragging"));
+    $("#dropzone").addEventListener("drop", (event) => {
+      event.preventDefault();
+      event.currentTarget.classList.remove("dragging");
+      setFile(event.dataTransfer.files[0]);
+    });
+    $("#search-button").addEventListener("click", () => state.mode === "text" ? runTextSearch() : runImageSearch());
+    query.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        runTextSearch();
+      }
+    });
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        query.value = chip.dataset.query;
+        runTextSearch();
+      });
+    });
+    document.querySelectorAll(".sample-shot").forEach((sample) => {
+      sample.addEventListener("click", async () => {
+        try {
+          const response = await fetch(sample.querySelector("img").src);
+          const blob = await response.blob();
+          const name = sample.dataset.sample === "panda" ? "panda.jpg" : "vintage-car.jpg";
+          setFile(new File([blob], name, { type: blob.type || "image/jpeg" }));
+          await runImageSearch();
+        } catch (error) {
+          showError("示例图片加载失败，请从左侧手动选择一张图片。");
+        }
+      });
+    });
+    showGallery.addEventListener("click", () => {
+      showGalleryView();
+      loadGallery();
+    });
+    loadGallery();
+  </script>
+</body>
+</html>

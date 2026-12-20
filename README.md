@@ -4,6 +4,17 @@
 
 代码、演示数据和运行说明在 [project4-multimodal-student](project4-multimodal-student/README.md)，实验报告见 [2025681014-黄英桐-project4.pdf](project4-multimodal-student/report/2025681014-黄英桐-project4.pdf)。
 
+## 图文检索 Web App
+
+仓库附带一个可本地运行的演示页面（FastAPI + 单页 HTML）：输入英文描述找图片，或上传一张照片找配文。页面直接调用本仓库的 NumPy CLIP 和 `demo_data` 中的 10 张演示图片。
+
+```bash
+python -m pip install -r webapp/requirements.txt
+python webapp/app.py
+```
+
+打开 <http://127.0.0.1:8000>。模型在启动时加载并编码十张演示图，约需几秒。页面预置了 `a panda` 等文字示例和熊猫、老爷车两张示例图片，均为一键检索。截图见 [webapp/screenshots](webapp/screenshots)。
+
 ## 运行
 
 ```bash
