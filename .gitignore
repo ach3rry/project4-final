@@ -1,0 +1,16 @@
+openclip.npz
+__pycache__/
+*.pyc
+
+# 本地虚拟环境与编辑器状态
+.venv/
+
+# LaTeX 构建产物（报告成品为 project4-multimodal-student/report/2025681014-黄英桐-project4.pdf）
+project4-multimodal-student/report/*.aux
+project4-multimodal-student/report/*.log
+project4-multimodal-student/report/*.out
+project4-multimodal-student/report/main.pdf
+project4-multimodal-student/report/overleaf_upload.zip
+
+# 课程原作业说明（本地保留，不提交）
+README.assignment.md

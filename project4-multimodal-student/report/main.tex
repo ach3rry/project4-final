@@ -1,0 +1,322 @@
+% ============================================================
+%  深圳大学实验报告（Project 4：NumPy 图文编码与检索）
+%  模板来自 Project 1；正文由本人根据最终实现与实测输出整理。
+% ============================================================
+
+\documentclass[a4paper,12pt]{article}
+
+% ----------------------------
+% 中文与字体支持
+% ----------------------------
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\IfFontExistsTF{Noto Serif CJK SC}
+    {\setCJKmainfont{Noto Serif CJK SC}}
+    {\setCJKmainfont[AutoFakeBold=2]{SimSun}}
+
+% ----------------------------
+% 页面设置与常用宏包
+% ----------------------------
+\usepackage{geometry}
+\geometry{left=0.9in, right=0.9in, top=0.9in, bottom=0.9in}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0pt}
+\emergencystretch=3em
+
+\usepackage{longtable}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usepackage{verbatim}
+\usepackage{fancyvrb}
+\usepackage{xcolor}
+\usepackage{url}
+\urlstyle{tt}
+\fvset{fontsize=\fontsize{8.5}{9.8}\selectfont}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage[compact]{titlesec}
+\titlespacing*{\section}{0pt}{1.6ex plus .3ex}{1.0ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus .3ex}{0.6ex}
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{4pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayskip}{4pt plus 1pt minus 1pt}%
+  \setlength{\intextsep}{5pt plus 1pt}%
+  \setlength{\topsep}{3pt}%
+}
+
+\renewcommand{\figurename}{图}
+\renewcommand{\tablename}{表}
+
+\fancyhf{}
+\fancyhead[C]{}
+\fancyhead[R]{}
+
+% ============================================================
+%                      文档开始
+% ============================================================
+
+\begin{document}
+
+% ============================================================
+% 封面页
+% ============================================================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    \Huge{\textbf{深 \ 圳 \ 大 \ 学 \ 实 验 \ 报 告}}\\[1.5cm]
+
+    {\Large\textbf{课程名称}\quad\underline{\makebox[8cm][c]{Python程序设计}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{项目名称}}
+\underline{\makebox[8cm][c]{project4-final}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{学 \quad \quad 院}}
+\underline{\makebox[8cm][c]{人工智能学院}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{专 \quad \quad 业}}
+\underline{\makebox[8cm][c]{人工智能}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{指导教师}}
+\underline{\makebox[8cm][c]{樊超}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{报 \quad 告 \quad 人}}
+\underline{\makebox[3cm][c]{黄英桐}}
+\hspace{0.5cm}
+\textbf{学号}
+\underline{\makebox[3cm][c]{2025681014}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{实验时间}}
+\underline{\makebox[8cm][c]{2026/12/07}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{提交时间}}
+\underline{\makebox[8cm][c]{2026/12/20}}}\\[1.5cm]
+
+    \vfill
+    \Large{\textbf{教务处制}}
+\end{titlepage}
+
+\newpage
+
+% ============================================================
+% 正文部分
+% ============================================================
+
+\section{实验目的}
+
+本实验在 Project 1 已完成的 NumPy 图像编码器基础上，补全 OpenCLIP ViT-B/32 的文本编码器、图文相似度与对称对比损失，使模型能够在同一条流水线上完成“文字找图”和“图片找文”。课程提供约 613\,MB 的微调权重 \texttt{openclip.npz}、图像与文本预处理、十张演示图片、参考向量和检查脚本；模型训练已经完成，本实验只做前向计算与损失计算，不更新任何权重。
+
+学生版共保留 TODO-01 至 TODO-09 的 45 处空位。本次按 README 的复用路径，将 Project 1 本人完成的 \texttt{image\_encoder.py} 与给定的 \texttt{helpers.py} 复制到 P4，覆盖 TODO-01～06；新补的是 \texttt{text\_encoder.py} 的 TODO-07（4 处）和 \texttt{clip.py} 的 TODO-08、09（共 7 处），合计 11 处。实验环境为 Python 3.13.7、NumPy 2.5.5、Pillow 12.3.0，纯 CPU 运行。
+
+\section{实验原理}
+
+\subsection{图文双塔与共享空间}
+
+OpenCLIP ViT-B/32 由图像塔和文本塔组成。图像塔沿用 Project 1：$224\times224$ 的 RGB 图像经缩放、中心裁剪和标准化后成为 $[B,3,224,224]$；切成 $7\times7$ 个 $32\times32$ 的图块，每块展平为 $3\times32\times32=3072$ 维，投影为 768 维，再在最前面拼接 CLS 并加位置编码，得到 50 个 token。经过 12 层、宽 768、12 头的 Transformer 后取 CLS，做后置 LayerNorm，经 $[768,512]$ 的 \texttt{visual.proj} 投到 512 维并 L2 归一化。
+
+文本塔的输入是补齐到 77 位的 token ID（词表 49408，PAD 为 0，SOT 为 49406，EOT 为 49407）。查表得到 512 维词向量并加位置编码后，送入 12 层、宽 512、8 头、每头 64 维的 Transformer；最后取 EOT 位置的输出，经 \texttt{text\_projection} 投影到 512 维并归一化。两塔的输出都是单位向量，所以点积就是余弦相似度：$N$ 张图与 $M$ 段文字得到 $[N,M]$ 的分数矩阵，按分数排序即可取回 Top-K（图~\ref{fig:pipeline}）。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\linewidth]{project4_forward.png}
+    \caption{图文双塔、相似度与对称损失。蓝框为课程提供的计算，红框为本人完成的部分（右列复用 Project 1 的 TODO-01～06）；方括号内为张量形状。}
+    \label{fig:pipeline}
+\end{figure}
+
+\subsection{因果注意力与 EOT 池化}
+
+文本自注意力必须是因果的：位置 $i$ 的 query 只能与位置 $0,\ldots,i$ 的 key 计算分数，未来位置在 softmax 之前被置为很小的数。这样位置 $i$ 的输出不会包含它后面的词或补齐的 PAD。课程说明该检查点没有使用 padding-key mask：EOT 位于真实词之后，后面的 PAD 被因果掩码挡住，而 EOT 之前的 padding 本来就不存在，因此因果掩码已经足够。
+
+\texttt{PreprocessText} 把每句话补到 77 位，所以 EOT 所在的列随句子长短而变；本次十个句子的 EOT 在 23～51 列之间，并非同一列。每句话要先用 EOT=49407 的位置定位，再取该位置的 512 维向量作为整句表示。由于只需取一个位置，这一步常称为 EOT 池化；它不同于对 77 个位置求平均，也不是取最后一列。
+
+\subsection{对称对比损失}
+
+设一个 batch 有 $B$ 对配好的图与文，图像向量与文本向量分别为 $I,T\in\mathbb{R}^{B\times512}$，$S=IT^{\mathsf T}$。令 $z_{ij}=\alpha S_{ij}$，其中 $\alpha=\exp(\texttt{logit\_scale})$ 是学到的逆温度（本权重中 $\texttt{logit\_scale}\approx4.60517$，故 $\alpha\approx100$）。$Z$ 的第 $i$ 行是“给第 $i$ 张图从 $B$ 段文字中选正确配文”的 $B$ 分类，正确类为 $i$；第 $i$ 列对应“给第 $i$ 段文字选正确图”。对称损失为两个方向交叉熵的平均：
+
+\begin{equation}
+\mathcal{L}=\frac{1}{2B}\sum_{i=1}^{B}
+\left[
+\log\sum_{j=1}^{B}e^{z_{ij}}-z_{ii}
++\log\sum_{j=1}^{B}e^{z_{ji}}-z_{ii}
+\right].
+\label{eq:loss}
+\end{equation}
+
+实现时对每一行先减去行最大值 $m_i$，即用 $z_{ij}-m_i$ 代替 $z_{ij}$；这在数学上不改变结果，却能避免指数溢出。温度缩放只影响损失函数的分布锐度，检索排序仍直接使用未缩放的余弦分数。
+
+\section{实验步骤}
+
+以下命令均在 \texttt{project4-multimodal-student} 目录运行。学生版保持课程给定的接口；代码节选中红色为本人填写的行，黑色为课程提供的框架。
+
+\subsection{复用并验证图像塔}
+
+按 P4 的 README，把本人 Project 1 的 \texttt{image\_encoder.py} 与 \texttt{helpers.py} 复制到 P4 的对应位置。P4 的 \texttt{text\_encoder.py} 从 \texttt{image\_encoder} 导入 \texttt{LayerNorm} 和 \texttt{TransformerBlock}；复用的 P1 实现保留了这两个名字与 \texttt{causal} 开关，并调用同一个 \texttt{helpers.causal\_mask}，文本塔可直接复用这些组件。复制前后 \texttt{helpers.py} 的 SHA-256 与课程给定版本一致，实际只有 \texttt{image\_encoder.py} 发生变化。
+
+复用后仍然加载 P4 自带的完整 \texttt{openclip.npz}，没有使用 P1 的仅图像权重。用 P4 的教师 FP32 参考单独核对十张图的编码：图像向量形状 $[10,512]$、类型 \texttt{float32}，最大绝对误差 $4.321\times10^{-7}$；随后运行 \texttt{test.py --check} 走到 TODO-07 Step 2，说明图像塔在 P4 权重下通过。
+
+\subsection{TODO-07：文本编码器}
+
+文本塔的入口是 \texttt{tokens} $[B,77]$，\texttt{embed} 后为 $x\in[B,77,512]$；依次经过 12 个 block、后置 LayerNorm，再按 EOT 取向量并做投影。填空的代码节选如下（缩进与文件一致）：
+
+\begin{center}
+\begin{Verbatim}[commandchars=\\\{\},frame=single,rulecolor=\color{black!40}]
+x = self.embed(tokens)
+{\color{red}for block in self.blocks:}
+{\color{red}    x = block(x, causal=True)}
+x = self.post_norm(x)
+{\color{red}positions = []}
+{\color{red}for row in tokens:}
+{\color{red}    matches = np.flatnonzero(row == 49407)}
+{\color{red}    positions.append(matches[0])}
+{\color{red}eot_positions = np.array(positions)}
+{\color{red}pooled_rows = []}
+{\color{red}for i in range(x.shape[0]):}
+{\color{red}    eot_vector = x[i, eot_positions[i]]}
+{\color{red}    pooled_rows.append(eot_vector)}
+{\color{red}pooled = np.stack(pooled_rows)}
+{\color{red}output = pooled @ self.projection}
+\end{Verbatim}
+\end{center}
+
+Step 2 用循环把同一个 $x$ 依次送入 12 个 block，并显式传 \texttt{causal=True}；若遗漏，默认的 \texttt{False} 会让 token 看到未来位置和 PAD，文本向量无法与参考对齐。Step 4 对每句话用 \texttt{np.flatnonzero(row == 49407)[0]} 取第一个 EOT 的列号，组成长度 $B$ 的 \texttt{eot\_positions}。Step 5 按 \texttt{x[i, eot\_positions[i]]} 逐句取出 $[512]$ 向量，用 \texttt{np.stack} 摞成 $[B,512]$ 的 \texttt{pooled}。Step 6 做 \texttt{pooled @ self.projection}；\texttt{text\_projection} 的布局是 $[\text{in},\text{out}]$，不能转置。课程已给的步骤 7～9 再对每行归一化。
+
+\subsection{TODO-08、09：相似度与对称损失}
+
+\texttt{similarity} 的入参是归一化的 \texttt{images} $[N,512]$ 和 \texttt{texts} $[M,512]$，已给的 \texttt{transposed = texts.T} 是 $[512,M]$。返回值就是两者的矩阵乘法，形状 $[N,M]$；每个元素是点积，也就是余弦相似度，不再做归一化或 softmax。以 $N=10,M=1$ 为例，输出 $[10,1]$，测试取 \texttt{[:,0]} 得十个分数；图搜文时反之。
+
+损失函数用同一个 batch 的 $B$ 对样本构造 $[B,B]$ 分数矩阵，先乘温度缩放，再处理 \texttt{logits} 与 \texttt{logits.T} 两个方向。循环外已给出行最大值减法；循环内分别填空：
+
+\begin{center}
+\begin{Verbatim}[commandchars=\\\{\},frame=single,rulecolor=\color{black!40}]
+{\color{red}return images @ transposed}
+
+{\color{red}cosine = self.similarity(images, texts)}
+scale = np.exp(self.weights['logit_scale'])
+{\color{red}logits = cosine * scale}
+losses = []
+for direction in (logits, logits.T):
+    row_max = direction.max(axis=1, keepdims=True)
+    shifted = direction - row_max
+{\color{red}    exp_values = np.exp(shifted)}
+{\color{red}    row_sums = exp_values.sum(axis=1)}
+{\color{red}    row_losses = np.log(row_sums) - np.diag(shifted)}
+{\color{red}    losses.append(row_losses.mean())}
+{\color{red}return float((losses[0] + losses[1]) / 2)}
+\end{Verbatim}
+\end{center}
+
+\texttt{np.exp(shifted)} 对每个候选求指数，\texttt{sum(axis=1)} 得到长度 $B$ 的行和。$\log(\text{行和})-\text{对角项}$ 就是每行的交叉熵；\texttt{np.diag(shifted)} 取的是正确配对（对角线）的分数。对 \texttt{logits.T} 同样处理后，\texttt{losses} 中存有两个方向的平均损失；最后取平均并转成 Python 的 \texttt{float}。
+
+\section{实验结果}
+
+在项目目录下执行 \verb|python -B test.py --check|，全部检查通过，终端输出见图~\ref{fig:check}。两项嵌入与教师 FP32 参考的偏差见表~\ref{tab:checks}。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\linewidth]{check_output.png}
+    \caption{运行 \texttt{test.py -{}-check} 的终端输出（由本次真实运行记录渲染）}
+    \label{fig:check}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \caption{预处理与嵌入相对教师 FP32 参考的数值检查}
+    \label{tab:checks}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.02}
+    \begin{tabular}{@{}l@{\hspace{1.2em}}c@{\hspace{1.2em}}r@{\hspace{1.8em}}r@{}}
+        \hline
+        检查对象 & 形状 & 最大绝对误差 & 相对 L2 误差 \\
+        \hline
+        tokens（完全相同） & $[10,77]$  & $0$ & $0$ \\
+        图像向量 & $[10,512]$ & $4.321\times10^{-7}$ & $1.867\times10^{-6}$ \\
+        文本向量 & $[10,512]$ & $2.459\times10^{-7}$ & $1.270\times10^{-6}$ \\
+        \hline
+    \end{tabular}
+
+    \vspace{2pt}
+    {\footnotesize 误差取绝对值；全部嵌入为 \texttt{float32}。容差为 \texttt{atol}=$5\times10^{-5}$、\texttt{rtol}=$5\times10^{-4}$。}
+\end{table}
+
+脚本打印的对称 CLIP 损失为 $1.2921941561216954\times10^{-5}$，为有限非负的 Python \texttt{float}。十个演示样本构成的 $10\times10$ 余弦矩阵中，对角线的正配对分数为 $0.7432$～$0.8119$，最高非对角分数为 $0.6789$，每行正配对至少领先该行第二名 $0.0962$；按行和按列取最大都命中对角线 $10/10$。运行 \verb|python -B test.py --text "a panda"| 返回了熊猫照片 \texttt{n24\_017ea726-ccc3-5ace-840d-11dac408bbea.jpg}。实测每行 L2 长度在 $0.9999999$～$1.0$ 之间，文本 tokens 与参考逐位相同。
+
+课程说明这十条是已有模型的精选成功例，不能当作完整数据集的准确率。
+
+\section{讨论}
+
+\subsection{约定与易错点}
+
+本次补写的部分有三类“形状没错、数值却会错”的约定。一是 \texttt{causal=True} 必须传进每一个 block，否则未来 token 参与注意力；二是 EOT 向量要取每行第一个 49407 所在的位置，实测十个位置为 $[51,45,24,23,30,51,37,27,38,44]$，统一补到 77 位后 EOT 不在固定列；三是 \texttt{text\_projection} 的布局是 $[\text{in},\text{out}]$，应直接右乘。它恰是 $512\times512$ 方阵，误加 \texttt{.T} 不会报形状错误，却会让结果整体错误。注意力与 MLP 的线性层是 $[\text{out},\text{in}]$，\texttt{visual.proj} 则是 $[\text{in},\text{out}]$，权重方向不能凭习惯猜。
+
+损失函数还要盯住轴：\texttt{row\_sums} 必须是 \texttt{axis=1} 的 $[B]$ 行和，\texttt{np.diag(shifted)} 才是正确配对的分数；转置后的正确配对仍在对角线上。\texttt{logits.T} 的每一行对应一段文字从 $B$ 张图中选图，因此两个方向都要计算，而不是只对行方向求平均。
+
+\subsection{调试过程}
+
+初始运行 \texttt{test.py --check} 停在 TODO-01 Step 1，属于学生版尚未完成的预期行为。复用并验证图像塔之后，报错推进到 TODO-07 Step 2；完成文本塔后，先看到 \texttt{PASS: image/text embeddings agree with teacher FP32 reference}，随后停在 TODO-09 Step 1；再补完相似度与损失后才出现完整结果。检查脚本总在第一个未完成的 TODO 处退出，每跑一次就能确认上一阶段已经通过。
+
+实现文本塔时，\texttt{for} 的循环变量曾误敲为复数的 \texttt{blocks}，而循环体内使用的是单数 \texttt{block}，运行时抛出 \texttt{NameError: name 'block' is not defined}；把两处统一为 \texttt{block} 后解决。为便于逐句核对形状，EOT 位置查找和向量收集写成显式的 \texttt{for} 循环，再用 \texttt{np.stack} 合并；最终一次运行全部通过。
+
+\section{实验总结}
+
+本实验把 Project 1 的图像塔与新增的文本塔接到一起，补齐了 OpenCLIP 的图文对齐目标。核对重点是每步的形状与轴：文本序列 $[B,77,512]$ 经 EOT 池化为 $[B,512]$，两塔输出单位向量，点积得到 $[N,M]$ 的分数矩阵；对称对比损失把对角线当作正确类，正反两个方向取平均。温度缩放只用于损失，不影响检索排序。
+
+本次新完成 TODO-07～09 共 11 处：文本塔 4 处、相似度 1 处、损失 6 处。Project 1 的图像编码器在 P4 完整权重下重新验证后复用，课程提供的权重、预处理、测试脚本与参考数组均未改动。提交内容包括 \texttt{image\_encoder.py}、\texttt{text\_encoder.py}、\texttt{clip.py}、README 与本报告；仓库：\url{https://github.com/ach3rry/project4-final}。
+
+\newpage
+
+% ============================================================
+% 批阅与成绩评定页
+% ============================================================
+
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[thick]
+    ($(current page.north west)+(2cm,-3cm)$)
+    rectangle
+    ($(current page.south east)+(-2cm,3.5cm)$);
+\end{tikzpicture}
+
+\vspace{1cm}
+
+\noindent \textbf{指导教师批阅意见：}
+\vspace{6cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent \textbf{成绩评定：}
+\vspace{2cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent
+\hfill
+\textbf{指导教师签字：}\quad\quad\quad\quad\quad\\[0.5cm]
+
+\hfill
+\textbf{年}\quad\quad
+\textbf{月}\quad\quad
+\textbf{日}\quad
+
+\vspace{1cm}
+
+\noindent \textbf{备注：}
+
+\begin{tikzpicture}[remember picture, overlay]
+  \node[
+    anchor=north west,
+    inner sep=0pt,
+    text width=\dimexpr\paperwidth-4cm\relax
+  ] at ($(current page.south west)+(2cm,3.1cm)$) {
+    \begin{minipage}{\dimexpr\paperwidth-4cm\relax}
+      \small
+      \noindent
+      \textbf{注：}\;1、报告内的项目或内容设置，可根据实际情况加以调整和补充。\\[0.2cm]
+      \phantom{\textbf{注：}\;}2、教师批改学生实验报告时间应在学生提交实验报告时间后 10 日内。
+    \end{minipage}
+  };
+\end{tikzpicture}
+
+\end{document}
