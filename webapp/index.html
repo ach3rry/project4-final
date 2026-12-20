@@ -11,29 +11,19 @@
   <div class="page">
     <header>
       <div class="topline">
-        <span>Project 04 / Multimodal Retrieval</span>
-        <span class="online"><i></i>纯 NumPy · 本地推理</span>
+        <span>NumPy CLIP</span>
+        <span class="online"><i></i>本地演示</span>
       </div>
       <div class="hero">
         <div>
-          <p class="eyebrow">OpenCLIP ViT-B/32 · 图像塔 + 文本塔</p>
           <h1>图文<span>检索</span></h1>
-          <p class="lede">输入一句英文描述，找出最相近的图片；也可以上传一张照片，让它从图库里找到对应的配文。</p>
-        </div>
-        <div class="specs" aria-label="模型信息">
-          <div class="spec"><span>Embedding</span><strong>512</strong><small>维单位向量</small></div>
-          <div class="spec"><span>Gallery</span><strong>10</strong><small>张演示图片</small></div>
-          <div class="spec"><span>Encoder</span><strong>NumPy</strong><small>无 GPU 前向</small></div>
+          <p class="lede">输入文字找图，或上传图片找配文。</p>
         </div>
       </div>
     </header>
 
     <main class="workspace">
       <aside class="panel query-panel" aria-label="查询">
-        <div class="panel-title">
-          <h2>试一试</h2>
-          <small>QUERY / 01</small>
-        </div>
         <div class="tabs" role="tablist" aria-label="检索方式">
           <button class="tab" id="tab-text" role="tab" type="button" aria-selected="true" aria-controls="panel-text">文字搜图</button>
           <button class="tab" id="tab-image" role="tab" type="button" aria-selected="false" aria-controls="panel-image">上传图片</button>
@@ -42,9 +32,7 @@
         <section id="panel-text" role="tabpanel" aria-labelledby="tab-text">
           <label class="field-label" for="query">英文描述</label>
           <textarea id="query" placeholder="例如：a panda">a panda</textarea>
-          <p class="field-note">按 Enter 或 Ctrl + Enter 开始检索。</p>
           <div class="example-row" aria-label="示例查询">
-            <span class="example-label">试试：</span>
             <button class="chip" type="button" data-query="a panda">a panda</button>
             <button class="chip" type="button" data-query="a vintage car">a vintage car</button>
             <button class="chip" type="button" data-query="people eating ice cream">ice cream</button>
@@ -52,7 +40,6 @@
         </section>
 
         <section id="panel-image" role="tabpanel" aria-labelledby="tab-image" hidden>
-          <span class="field-label">选择一张图片</span>
           <input id="file-input" type="file" accept="image/*" hidden>
           <button class="dropzone" id="dropzone" type="button">
             <span class="plus">+</span>
@@ -66,7 +53,6 @@
             </div>
           </div>
           <div class="example-row">
-            <span class="example-label">示例图片：</span>
             <button class="sample-shot" type="button" data-sample="panda" title="用熊猫照片检索">
               <img src="/demo_data/images/n24_017ea726-ccc3-5ace-840d-11dac408bbea.jpg" alt="">
               <span>熊猫</span>
@@ -76,42 +62,26 @@
               <span>老爷车</span>
             </button>
           </div>
-          <p class="field-note">支持 JPG、PNG、WebP，单张不超过 15 MB。</p>
         </section>
 
-        <div class="query-options">
-          <label for="top-k">每类显示 <select id="top-k"><option value="3">3</option><option value="5" selected>5</option><option value="10">10</option></select> 条</label>
-          <span>Top-K</span>
-        </div>
         <button class="search-button" id="search-button" type="button">
           <span class="btn-label">开始搜索图片</span><span class="arrow">→</span>
         </button>
-        <p class="fn-note footnote"><code>cosine = image @ text.T</code><br>图像和文本都被归一化为单位向量，点积即余弦相似度。</p>
       </aside>
 
       <section class="results-panel" aria-live="polite" aria-label="检索结果">
         <div class="results-head">
-          <div>
-            <p class="eyebrow">Results / 02</p>
-            <h2 id="results-title">图库预览</h2>
-          </div>
-          <p class="result-meta" id="result-meta">等待查询</p>
+          <h2 id="results-title">图库预览</h2>
+          <p class="result-meta" id="result-meta"></p>
         </div>
         <div class="toolbar">
-          <span id="status-text">图库里有 10 张演示图片</span>
           <button class="back-button" id="show-gallery" type="button" hidden>← 回到图库</button>
         </div>
         <p class="notice" id="notice" hidden></p>
         <div class="gallery-grid" id="gallery-grid" aria-label="图库预览"></div>
         <ol class="results" id="results"></ol>
-        <p class="gallery-hint" id="gallery-hint">从左侧输入一句话，或切到“上传图片”，开始一次图文检索。</p>
       </section>
     </main>
-
-    <footer class="site-footer">
-      <div><span>模型 · OpenCLIP ViT-B/32（课程微调权重）</span><span>推理 · NumPy / CPU</span></div>
-      <span>10 条精选演示样本，不代表完整数据集准确率。</span>
-    </footer>
   </div>
 
   <script>
@@ -122,7 +92,6 @@
     const buttonLabel = searchButton.querySelector(".btn-label");
     const notice = $("#notice");
     const galleryGrid = $("#gallery-grid");
-    const galleryHint = $("#gallery-hint");
     const results = $("#results");
     const showGallery = $("#show-gallery");
 
@@ -182,20 +151,17 @@
         if (!response.ok) throw new Error("gallery request failed");
         const data = await response.json();
         renderGallery(data.items);
-        $("#status-text").textContent = `图库里有 ${data.count} 张演示图片`;
       } catch (error) {
-        $("#status-text").textContent = "图库预览加载失败，但检索仍然可以使用";
+        showError("图库预览加载失败，但检索仍然可以使用。");
       }
     }
 
     function showGalleryView() {
       results.innerHTML = "";
       galleryGrid.hidden = false;
-      galleryHint.hidden = false;
       showGallery.hidden = true;
       $("#results-title").textContent = "图库预览";
-      $("#result-meta").textContent = "等待查询";
-      $("#status-text").textContent = "图库里有 10 张演示图片";
+      $("#result-meta").textContent = "";
       clearError();
     }
 
@@ -204,10 +170,8 @@
       const title = isText ? "文字 → 图像" : "图片 → 文字";
       const label = isText ? `“${data.query}”` : data.query;
       $("#results-title").textContent = title;
-      $("#result-meta").innerHTML = `<strong>${escapeHtml(label)}</strong><br>${data.results.length} 个结果 · ${data.elapsed_ms} ms`;
-      $("#status-text").textContent = isText ? "按与文字向量的余弦相似度排序" : "按与图片向量的余弦相似度排序";
+      $("#result-meta").innerHTML = `<strong>${escapeHtml(label)}</strong> · ${data.results.length} 个结果`;
       galleryGrid.hidden = true;
-      galleryHint.hidden = true;
       showGallery.hidden = false;
 
       results.innerHTML = data.results.map((item, index) => `
@@ -215,7 +179,7 @@
           <div class="rank">${String(index + 1).padStart(2, "0")}</div>
           <figure class="thumb"><img src="${escapeHtml(item.image)}" alt="" loading="lazy"></figure>
           <div class="result-text">
-            <div class="score-line"><span class="score">${Number(item.score).toFixed(3)}</span><span>余弦相似度</span>${scoreBar(item.score)}</div>
+            <div class="score-line"><span class="score">${Number(item.score).toFixed(3)}</span>${scoreBar(item.score)}</div>
             <h3><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.headline)}</a></h3>
             <p>${escapeHtml(item.caption)}</p>
           </div>
@@ -242,8 +206,7 @@
       clearError();
       setBusy(true);
       try {
-        const topK = $("#top-k").value;
-        const params = new URLSearchParams({ q: text, top_k: topK });
+        const params = new URLSearchParams({ q: text });
         const response = await fetch(`/api/search/text?${params}`);
         if (!response.ok) throw new Error(await readError(response));
         renderResults(await response.json());
@@ -265,7 +228,6 @@
       try {
         const form = new FormData();
         form.append("file", state.file);
-        form.append("top_k", $("#top-k").value);
         const response = await fetch("/api/search/image", { method: "POST", body: form });
         if (!response.ok) throw new Error(await readError(response));
         renderResults(await response.json());
